@@ -1,44 +1,43 @@
 # neqom
 
-neqom handles named colors for color values with no configuration and no third-party packages.
+neqom is a TypeScript utility that inspects version strings for peer count issues and returns a precise exit code.
 
-neqom - named colors for color values, in Python
+neqom - peer count for version strings, in TypeScript
 
 
 ## Documentation
 
 - [Usage guide](./USAGE.md): commands, flags and exit codes
 - [Design notes](./DESIGN.md): scope and the decisions behind the output format
-- [FAQ](./FAQ.md): common questions about named colors
+- [FAQ](./FAQ.md): common questions about peer count
 - [Changelog](./CHANGELOG.md): what changed in each release
 - [Examples](./EXAMPLES.md): sample inputs and the reports they produce
 - [Releases](https://github.com/gomyx/neqom/releases) and [wiki](https://github.com/gomyx/neqom/wiki)
 
 ## Motivation
 
-Background. WCAG contrast uses relative luminance, not perceived lightness. On top of that, HSL lightness is not perceptually uniform; OKLCH is closer.
+Background. Caret ranges treat 0.x versions differently from 1.x and above. On top of that, leading zeros in numeric fields are invalid.
 
 ## Getting it
 
 ```sh
-pip install git+https://github.com/gomyx/neqom
+npm install github:gomyx/neqom
 ```
 
-Single file, standard library only. Works on Python 3.10 or newer.
+Single file, standard library only. Works on Node 20 or newer.
 
 ## Running it
 
 ```sh
-python -m neqom sample.color
+npx neqom sample.semver
 ```
 
 From code:
 
-```python
-from main import run
+```ts
+import { run } from "./index";
 
-code = run(["--format ndjson", "sample.color"])
-raise SystemExit(code)
+process.exitCode = run(["--format ndjson", "sample.semver"]);
 ```
 
 Exit codes: 0 clean, 1 findings, 2 unreadable input.
@@ -47,52 +46,50 @@ Exit codes: 0 clean, 1 findings, 2 unreadable input.
 
 | Option | Effect |
 |---|---|
-| `--limit N` | inspect at most N colors |
-| `--silent` | suppress output; rely on the exit code |
-| `--format ndjson` | one JSON object per finding |
 | `-` | read from stdin |
+| `--fail-fast` | stop at the first finding |
+| `--format ndjson` | one JSON object per finding |
 
 ## What it catches
 
-- SRGB values are gamma-encoded, so averaging them darkens the result.
-- Named CSS colors differ slightly from X11 names with the same spelling.
-- Hex colors come in 3, 4, 6 and 8 digit forms.
+- Pre-release versions sort before the release with the same core version.
+- Build metadata after + is ignored for precedence.
+- A leading v is common in tags but not part of the semver grammar.
+- Numeric pre-release identifiers compare numerically, others lexically.
 
 ## Questions
+
+**Will it modify my version strings?**
+No. `--write` creates a separate file and leaves the original alone.
 
 **Is the ordering deterministic?**
 Findings are ordered by position, then by rule name.
 
-**Does it work in pipelines?**
-That is the main use. Check the exit code, or parse the ndjson.
-
 **How big can inputs be?**
-Inputs are processed color by color, so size is bounded by disk, not memory.
-
-**Why one file?**
-So it can be vendored into a repo and reviewed in a few minutes.
+Inputs are processed version by version, so size is bounded by disk, not memory.
 
 
 ## Known gaps
 
-Malformed colors are flagged, not repaired.
+Malformed versions are flagged, not repaired.
 
 ## Helping out
 
-Patches with a fixture are easy to merge.
+Bug reports with a tiny reproducing version get fixed first.
 
-## Notes on color values
+## Notes on version strings
 
-WCAG contrast uses relative luminance, not perceived lightness. HSL lightness is not perceptually uniform; OKLCH is closer. SRGB values are gamma-encoded, so averaging them darkens the result. Named CSS colors differ slightly from X11 names with the same spelling. Hex colors come in 3, 4, 6 and 8 digit forms. Alpha may be written as 0-1 or as a percentage.
+Caret ranges treat 0.x versions differently from 1.x and above. Leading zeros in numeric fields are invalid. Pre-release versions sort before the release with the same core version. Build metadata after + is ignored for precedence. A leading v is common in tags but not part of the semver grammar. Numeric pre-release identifiers compare numerically, others lexically.
 
 ## Sample output
 
 ```
-neqom [pass] color #1: WCAG contrast uses relative luminance, not perceived lightne
-neqom [pass] color #2: HSL lightness is not perceptually uniform; OKLCH is closer
-neqom [repair] color #3: sRGB values are gamma-encoded, so averaging them darkens the
-neqom [pass] color #4: named CSS colors differ slightly from X11 names with the sam
-neqom [pass] color #5: hex colors come in 3, 4, 6 and 8 digit forms
+neqom [repair] version #1: caret ranges treat 0.x versions differently from 1.x and abo
+neqom [note] version #2: leading zeros in numeric fields are invalid
+neqom [repair] version #3: pre-release versions sort before the release with the same c
+neqom [note] version #4: build metadata after + is ignored for precedence
+neqom [repair] version #5: a leading v is common in tags but not part of the semver gra
+neqom [note] version #6: numeric pre-release identifiers compare numerically, others 
 ```
 
 ## Tests
@@ -101,7 +98,7 @@ Each rule has a fixture under tests/ and an expected report; the runner diffs th
 
 ## Choices made
 
-Flags only, no config file. Output is ordered and reproducible. Findings go to stdout, diagnostics to stderr.
+Ambiguity is reported, never guessed. Findings go to stdout, diagnostics to stderr. Output is ordered and reproducible.
 
 ## History
 
